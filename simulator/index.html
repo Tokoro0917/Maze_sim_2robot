@@ -1,0 +1,1292 @@
+<!doctype html>
+<title>Maze_Dijkstra 2-Robot Simulator</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --panel: #ffffff;
+    --text: #1c2330;
+    --muted: #6b7280;
+    --border: #dde1e8;
+    --accent: #2563eb;
+    --wall: #1c2330;
+    --grid: #c7cdd6;
+    --goal: #16a34a;
+    --start: #d97706;
+    --path: #2563eb;
+    --mouse: #dc2626;
+    --mouse2: #7c3aed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420;
+      --panel: #171d2c;
+      --text: #e6e9f0;
+      --muted: #97a1b3;
+      --border: #2b3348;
+      --accent: #60a5fa;
+      --wall: #e6e9f0;
+      --grid: #333d54;
+      --goal: #4ade80;
+      --start: #fbbf24;
+      --path: #60a5fa;
+      --mouse: #f87171;
+      --mouse2: #c4b5fd;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1420; --panel: #171d2c; --text: #e6e9f0; --muted: #97a1b3;
+    --border: #2b3348; --accent: #60a5fa; --wall: #e6e9f0; --grid: #333d54;
+    --goal: #4ade80; --start: #fbbf24; --path: #60a5fa; --mouse: #f87171; --mouse2: #c4b5fd;
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f7fb; --panel: #ffffff; --text: #1c2330; --muted: #6b7280;
+    --border: #dde1e8; --accent: #2563eb; --wall: #1c2330; --grid: #c7cdd6;
+    --goal: #16a34a; --start: #d97706; --path: #2563eb; --mouse: #dc2626; --mouse2: #7c3aed;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  }
+  h1 { font-size: 1.15rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin: 0 0 16px; }
+  .layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .canvas-wrap { flex: 0 0 auto; }
+  #mazeCanvas { display: block; max-width: 100%; height: auto; }
+  .side { flex: 1 1 360px; min-width: 320px; display: flex; flex-direction: column; gap: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:active { transform: translateY(1px); }
+  label.toggle { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--text); user-select: none; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 0.85rem; }
+  .stats div.k { color: var(--muted); }
+  .stats div.v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .note {
+    font-size: 0.8rem;
+    color: var(--text);
+    background: rgba(217, 119, 6, 0.12);
+    border: 1px solid var(--start);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  table.arr { border-collapse: collapse; font-size: 0.72rem; width: 100%; }
+  table.arr th, table.arr td {
+    border: 1px solid var(--border);
+    padding: 2px 5px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  table.arr th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+  .arr-scroll { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .section-title { font-size: 0.9rem; font-weight: 600; margin: 0 0 8px; }
+  input[type="range"] { width: 110px; }
+  .note.error { border-color: var(--mouse); background: rgba(220, 38, 38, 0.12); }
+  textarea, pre.code {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: "SFMono-Regular", Consolas, "Courier New", monospace;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    padding: 8px;
+    resize: vertical;
+  }
+  pre.code { max-height: 220px; overflow: auto; margin: 0; white-space: pre; }
+  .hint { font-size: 0.75rem; color: var(--muted); margin: 6px 0 0; }
+</style>
+
+<div class="layout">
+  <div>
+    <h1>Maze_Dijkstra 2台同時走行シミュレータ</h1>
+    <p class="sub">Maze_Dijkstra.c のアルゴリズムを忠実に JavaScript へ移植し、迷路・探索コスト・最短経路を可視化しています。同じスタートから同じゴールを目指す2台のロボットが、最小車間距離を保ちながら同じ最短経路を追従走行する様子をシミュレートします。</p>
+    <div class="panel canvas-wrap">
+      <canvas id="mazeCanvas" width="720" height="720"></canvas>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <div class="controls">
+        <button id="playBtn">再生</button>
+        <button id="stepBtn" class="secondary">1ステップ</button>
+        <button id="resetBtn" class="secondary">リセット</button>
+        <label class="toggle"><input type="checkbox" id="costToggle" checked>コスト表示</label>
+        <label class="toggle"><input type="checkbox" id="pathToggle" checked>経路表示</label>
+        <label class="toggle">速度<input type="range" id="speed" min="1" max="10" value="5"></label>
+        <label class="toggle">最小車間距離<input type="range" id="gap" min="1" max="8" value="3"><span id="gapValue">3</span>マス</label>
+      </div>
+      <div class="legend" style="margin-top:10px;">
+        <span><i class="swatch" style="background:var(--wall)"></i>壁</span>
+        <span><i class="swatch" style="background:var(--start)"></i>スタート</span>
+        <span><i class="swatch" style="background:var(--goal)"></i>ゴール</span>
+        <span><i class="swatch" style="background:var(--path)"></i>最短経路</span>
+        <span><i class="swatch" style="background:var(--mouse)"></i>ロボット1（先行）</span>
+        <span><i class="swatch" style="background:var(--mouse2)"></i>ロボット2（追従）</span>
+      </div>
+      <p class="hint">2台は同じスタートから同じゴールへ、同一の最短経路をたどります。ロボット2はロボット1との間に「最小車間距離」以上のマス数を保てないとき、その場で待機します（衝突回避）。ロボット1がゴールに到達すると車間距離の制約は解除され、ロボット2はそのままゴールまで進みます。</p>
+    </div>
+
+    <div class="panel" style="margin-top:14px;">
+      <p class="section-title">迷路を自分で建てる</p>
+      <div class="controls">
+        <label class="toggle"><input type="checkbox" id="editToggle">壁編集モード</label>
+        <button id="clearBtn" class="secondary">内壁を全消去</button>
+        <button id="defaultBtn" class="secondary">デフォルト迷路に戻す</button>
+      </div>
+      <div class="controls" style="margin-top:8px;">
+        <button id="rotateBtn" class="secondary">90°回転</button>
+        <button id="flipHBtn" class="secondary">左右反転</button>
+        <button id="flipVBtn" class="secondary">上下反転</button>
+      </div>
+      <p class="hint">編集モードON時、壁の線（マスとマスの境目）をクリックすると壁のON/OFFを切り替えられます。外周の壁は固定です。壁を変えるたびに自動で再探索します。回転・反転ボタンは、写真から読み込んだ迷路の向き（スタート位置）を実際の迷路に合わせるのにも使えます。</p>
+      <div id="errorBanner" class="note error" style="display:none; margin-top:10px;">
+        現在の壁配置ではスタートからゴールへ到達できません。直前まで有効だった探索結果を表示しています。
+      </div>
+    </div>
+
+    <div class="panel" id="photoPanel" style="margin-top:14px;">
+      <p class="section-title">写真から壁を自動検出</p>
+      <p class="hint" style="margin-top:0;">迷路を真上に近い角度で撮影した写真を読み込み、外周4隅を「写真に写っている通りの左上→右上→右下→左下」の順にクリックすると、壁の位置を自動検出して迷路に反映できます。スタート位置が写真のどこに写っているかは気にしなくて構いません。向きが実際の迷路と違う場合は、上の「迷路を自分で建てる」パネルの回転・反転ボタンで合わせられます。</p>
+      <div class="controls">
+        <input type="file" id="photoInput" accept="image/*">
+      </div>
+      <p class="hint" id="cornerStatus">画像を選択してください。</p>
+      <div class="canvas-wrap" style="margin-top:8px;">
+        <canvas id="photoCanvas" style="max-width:100%; height:auto; border:1px solid var(--border); border-radius:8px; display:none;"></canvas>
+      </div>
+      <div class="controls" style="margin-top:10px;">
+        <label class="toggle" style="flex-direction:column; align-items:stretch; gap:2px;">
+          インクの濃さのしきい値（暗いほど「線」と判定）
+          <input type="range" id="photoThreshold" min="0" max="235" value="140">
+        </label>
+      </div>
+      <div class="controls" style="margin-top:8px;">
+        <label class="toggle" style="flex-direction:column; align-items:stretch; gap:2px;">
+          線の連続性のしきい値（実線＝壁 / 点線＝壁なし の境目）
+          <input type="range" id="coverageThreshold" min="0.3" max="0.95" step="0.05" value="0.7">
+        </label>
+      </div>
+      <div class="controls" style="margin-top:8px;">
+        <button id="resetCornersBtn" class="secondary">コーナーやり直し</button>
+        <button id="applyPhotoBtn" disabled>検出結果を迷路に適用</button>
+      </div>
+      <p class="hint">壁は実線、壁なしの区画は点線のグリッド線として描かれている画像を想定しています。「インクの濃さ」で線かどうかを判定し、「線の連続性」でその線が実線（壁）か点線（壁なし）かを判定します。点線が壁として誤検出される場合は連続性のしきい値を上げ、実線が拾えない場合は下げてください。コーナーのマーカーはドラッグで微調整できます。最後は壁編集モードで手直ししてください。</p>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="panel">
+      <p class="section-title">探索結果</p>
+      <div class="stats">
+        <div class="k">展開ノード数</div><div class="v" id="statPopped"></div>
+        <div class="k">スタートコスト（総コスト）</div><div class="v" id="statStartCost"></div>
+        <div class="k">経路セル数</div><div class="v" id="statPathLen"></div>
+        <div class="k">最終位置</div><div class="v" id="statFinalPos"></div>
+        <div class="k">最終方向 (final_dir)</div><div class="v" id="statFinalDir"></div>
+        <div class="k">ロボット1 ステップ</div><div class="v" id="statStep1"></div>
+        <div class="k">ロボット2 ステップ</div><div class="v" id="statStep2"></div>
+        <div class="k">ロボット2 状態</div><div class="v" id="statStatus2"></div>
+      </div>
+    </div>
+
+    <div class="note" style="background: rgba(22,163,74,0.12); border-color: var(--goal);">
+      <strong>実プログラムとの整合性を自動検証済み：</strong>
+      <code>simulator/verify_against_c.mjs</code> が Maze_Dijkstra.c を <code>gcc -DSIM_EXPORT</code> で実際にコンパイル・実行し、
+      その出力（各ノードのコスト・PASS/CP/NANAME 配列・最終位置と方向）をこのシミュレータの JS 移植と1項目ずつ突き合わせています。
+      デフォルト迷路でこの照合はすべて一致しました。壁を編集すると JS 側のみで再計算されるため、都度この検証コマンドが再実行されるわけではありません。
+    </div>
+
+    <div class="note">
+      <strong>移植時に見つかった注意点：</strong>
+      C側 (<code>main()</code> の経路復元ループ) では <code>final_dir</code> がループ開始時点の方向のまま更新されず、
+      ゴール到達直前の実際の向きではなく「スタート直後の向き」が使われています（<code>last_dir</code> が一度も再代入されない）。
+      これは実際の C プログラムの挙動そのもの（上記の検証で確認済み）なので、ロボットの初期姿勢設定に使っているなら仕様として問題ないか確認をおすすめします。
+    </div>
+
+    <div class="panel">
+      <p class="section-title">生配列（C の最終 printf と同じ内容）</p>
+      <div class="arr-scroll">
+        <table class="arr" id="arrTable">
+          <thead><tr><th>i</th><th>PASS</th><th>CP</th><th>NANAME</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="section-title">Maze_setting() 用にエクスポート</p>
+      <pre class="code" id="exportCode"></pre>
+      <div class="controls" style="margin-top:8px;">
+        <button id="copyBtn" class="secondary">コピー</button>
+      </div>
+      <p class="hint">Maze_Dijkstra.c の Maze_setting() 内の代入文をこの内容に置き換えれば、今組んだ迷路をロボット側にそのまま移植できます。</p>
+    </div>
+
+    <div class="panel">
+      <p class="section-title">迷路データを読み込む</p>
+      <textarea id="importText" rows="4" placeholder="G_Maze_Row[0] = 0b1111111111111111;&#10;...&#10;G_Maze_Column[16] = 0b1111111111111111;"></textarea>
+      <div class="controls" style="margin-top:8px;">
+        <button id="importApplyBtn" class="secondary">適用</button>
+      </div>
+      <p class="hint">Maze_Dijkstra.c の Maze_setting() をそのまま貼り付けて読み込めます（G_Maze_Row[0..16] / G_Maze_Column[0..16] が必要）。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1) Maze_Dijkstra.c の忠実な移植（アルゴリズム部分）
+   ============================================================ */
+const DIJK_WALLCOST = 1000;
+const ST_COST = 5;
+const DIAG_COST = 4;
+const CON_COST = 2;
+const G_Gool_X = 7, G_Gool_Y = 7;
+
+function makeMaze() {
+  const Row = [
+    0b1111111111111111, 0b1010110011110100, 0b0100110010101010, 0b1001110011010000,
+    0b0111100010101000, 0b0111110001010000, 0b0100001010101000, 0b0100000110010000,
+    0b0110001001100000, 0b0011010110110000, 0b0010111001110000, 0b0101010010100000,
+    0b0011000001011000, 0b0010110111010000, 0b0101110001110000, 0b0010101111111000,
+    0b1111111111111111,
+  ];
+  const Column = [
+    0b1111111111111111, 0b0111111111111101, 0b1111111111011110, 0b0111101110101010,
+    0b0010110011010100, 0b0000000010101010, 0b0000000101010100, 0b0010001110101000,
+    0b0100101001011010, 0b0101110010111110, 0b0000100101011010, 0b1001001011000000,
+    0b0000010111000010, 0b0000101011000101, 0b0011011010101010, 0b0110101010100001,
+    0b1111111111111111,
+  ];
+  return { Row, Column };
+}
+
+function solveMaze(maze) {
+  const { Row: MazeRow, Column: MazeColumn } = maze;
+
+  function makeGrid(isRow) {
+    const g = [];
+    for (let x = 0; x < 17; x++) {
+      g.push([]);
+      for (let y = 0; y < 17; y++) {
+        g[x].push({ cost: 999, x, y, direction: 0, isRow: isRow ? 1 : 0, isConfirm: 0 });
+      }
+    }
+    return g;
+  }
+  const nodeRow = makeGrid(true);
+  const nodeColumn = makeGrid(false);
+
+  for (let i = 0; i < 17; i++) {
+    for (let j = 0; j < 17; j++) {
+      if ((MazeRow[j] & (1 << i)) === (1 << i)) nodeRow[i][j].cost = DIJK_WALLCOST;
+      if ((MazeColumn[i] & (1 << j)) === (1 << j)) nodeColumn[i][j].cost = DIJK_WALLCOST;
+    }
+  }
+
+  class MinHeap {
+    constructor() { this.d = []; }
+    push(n) {
+      const a = this.d; a.push(n); let i = a.length - 1;
+      while (i !== 0 && a[(i - 1) >> 1].cost > a[i].cost) {
+        const p = (i - 1) >> 1; [a[i], a[p]] = [a[p], a[i]]; i = p;
+      }
+    }
+    pop() {
+      const a = this.d;
+      if (a.length === 0) return null;
+      if (a.length === 1) return a.pop();
+      const root = a[0]; a[0] = a.pop(); let i = 0;
+      while (true) {
+        const l = 2 * i + 1, r = 2 * i + 2; let s = i;
+        if (l < a.length && a[l].cost < a[s].cost) s = l;
+        if (r < a.length && a[r].cost < a[s].cost) s = r;
+        if (s !== i) { [a[i], a[s]] = [a[s], a[i]]; i = s; } else break;
+      }
+      return root;
+    }
+  }
+
+  const heap = new MinHeap();
+  nodeRow[G_Gool_X][G_Gool_Y + 1].cost = 0;
+  nodeRow[G_Gool_X + 1][G_Gool_Y + 1].cost = 0;
+  nodeColumn[G_Gool_X + 1][G_Gool_Y].cost = 0;
+  nodeColumn[G_Gool_X + 1][G_Gool_Y + 1].cost = 0;
+  heap.push(nodeRow[G_Gool_X][G_Gool_Y + 1]);
+  heap.push(nodeRow[G_Gool_X + 1][G_Gool_Y + 1]);
+  heap.push(nodeColumn[G_Gool_X + 1][G_Gool_Y]);
+  heap.push(nodeColumn[G_Gool_X + 1][G_Gool_Y + 1]);
+
+  const inBounds = (x, y) => x >= 0 && x <= 16 && y >= 0 && y <= 16;
+  const relax = (popNode, grid, x, y, dirIfMatch, costIfMismatch) => {
+    if (!inBounds(x, y)) return;
+    const target = grid[x][y];
+    if (target.cost !== DIJK_WALLCOST && target.isConfirm !== 1) {
+      const nextCost = popNode.cost + (popNode.direction === dirIfMatch ? CON_COST : costIfMismatch);
+      if (target.cost > nextCost) {
+        target.cost = nextCost;
+        target.direction = dirIfMatch;
+        heap.push(target);
+      }
+    }
+  };
+
+  let popped = 0;
+  while (true) {
+    const popNode = heap.pop();
+    if (!popNode) break;
+    if (popNode.isConfirm === 1) continue;
+    popNode.isConfirm = 1;
+    popped++;
+
+    if (popNode.isRow === 1) {
+      relax(popNode, nodeRow, popNode.x, popNode.y + 1, 0, ST_COST);
+      relax(popNode, nodeRow, popNode.x, popNode.y - 1, 4, ST_COST);
+      relax(popNode, nodeColumn, popNode.x, popNode.y, 7, DIAG_COST);
+      relax(popNode, nodeColumn, popNode.x + 1, popNode.y, 1, DIAG_COST);
+      relax(popNode, nodeColumn, popNode.x, popNode.y - 1, 5, DIAG_COST);
+      relax(popNode, nodeColumn, popNode.x + 1, popNode.y - 1, 3, DIAG_COST);
+    } else {
+      relax(popNode, nodeColumn, popNode.x + 1, popNode.y, 2, ST_COST);
+      relax(popNode, nodeColumn, popNode.x - 1, popNode.y, 6, ST_COST);
+      relax(popNode, nodeRow, popNode.x, popNode.y + 1, 1, DIAG_COST);
+      relax(popNode, nodeRow, popNode.x, popNode.y, 3, DIAG_COST);
+      relax(popNode, nodeRow, popNode.x - 1, popNode.y + 1, 7, DIAG_COST);
+      relax(popNode, nodeRow, popNode.x - 1, popNode.y, 5, DIAG_COST);
+    }
+  }
+
+  // --- backward path reconstruction (mirrors Maze_Dijkstra.c main(), lines ~383-517) ---
+  const shortPass = new Array(255).fill(0);
+  let curX = 0, curY = 1, curIsRow = true;
+  const initialDir = (nodeRow[0][1].direction + 4) % 8;
+  let N = 0;
+  let finalX = 0, finalY = 0, finalDir = 0;
+  const cellPath = [{ x: curX, y: curY, isRow: curIsRow }];
+
+  let guard = 0;
+  while (true) {
+    if (++guard > 10000) throw new Error("path reconstruction did not terminate");
+    const node = curIsRow ? nodeRow[curX][curY] : nodeColumn[curX][curY];
+    if (node.cost === 0) {
+      finalX = node.x; finalY = node.y; finalDir = initialDir; // faithfully reproduces the C quirk: last_dir is never reassigned
+      break;
+    }
+    const toGoolDirection = (node.direction + 4) % 8;
+    switch (toGoolDirection) {
+      case 0: if (shortPass[N] < 0) N++; shortPass[N] += 2; curY++; break;
+      case 1:
+        N++;
+        if (curIsRow) { shortPass[N] = -3; curX++; curIsRow = false; }
+        else { shortPass[N] = -2; curY++; curIsRow = true; }
+        break;
+      case 2: if (shortPass[N] < 0) N++; shortPass[N] += 2; curX++; break;
+      case 3:
+        N++;
+        if (curIsRow) { shortPass[N] = -2; curX++; curY--; curIsRow = false; }
+        else { shortPass[N] = -3; curIsRow = true; }
+        break;
+      case 4: if (shortPass[N] < 0) N++; shortPass[N] += 2; curY--; break;
+      case 5:
+        N++;
+        if (curIsRow) { shortPass[N] = -3; curY--; curIsRow = false; }
+        else { shortPass[N] = -2; curX--; curIsRow = true; }
+        break;
+      case 6: if (shortPass[N] < 0) N++; shortPass[N] += 2; curX--; break;
+      case 7:
+        N++;
+        if (curIsRow) { shortPass[N] = -2; curIsRow = false; }
+        else { shortPass[N] = -3; curX--; curY++; curIsRow = true; }
+        break;
+    }
+    cellPath.push({ x: curX, y: curY, isRow: curIsRow, dir: toGoolDirection });
+  }
+  if (shortPass[0] === 0) shortPass[0] = -1;
+
+  function compress(shortPass) {
+    const cp = new Array(255).fill(0);
+    let i;
+    for (i = 0; shortPass[i] !== 0; i++) cp[i] = shortPass[i];
+    shortPass[i] = 1;
+    cp[i] = 1;
+    cp[0] = 1;
+    for (i = 0; cp[i] !== 0; i++) {
+      if (cp[i] === -2) {
+        if (cp[i - 1] > 0) {
+          if (shortPass[i + 1] > 0) {
+            cp[i - 1] -= 1; cp[i] = -4; cp[i + 1] -= 1;
+          } else if (shortPass[i + 1] === -2 && shortPass[i + 2] > 0) {
+            cp[i - 1] -= 1; cp[i] = -5; cp[i + 1] = -1; cp[i + 2] -= 1;
+          }
+          if (cp[i - 1] === 0) cp[i - 1] = -1;
+          if (cp[i + 1] === 0) cp[i + 1] = -1;
+        }
+      } else if (cp[i] === -3) {
+        if (cp[i - 1] > 0) {
+          if (cp[i + 1] > 0) {
+            cp[i - 1] -= 1; cp[i] = -6; cp[i + 1] -= 1;
+          } else if (shortPass[i + 1] === -3 && shortPass[i + 2] > 0) {
+            cp[i - 1] -= 1; cp[i] = -7; cp[i + 1] = -1; cp[i + 2] -= 1;
+          }
+          if (cp[i - 1] === 0) cp[i - 1] = -1;
+          if (cp[i + 1] === 0) cp[i + 1] = -1;
+        }
+      }
+    }
+    return cp;
+  }
+
+  function compressNaname(cp) {
+    const naname = new Array(255).fill(0);
+    let i;
+    for (i = 0; cp[i] !== 0; i++) naname[i] = cp[i];
+    let nanameFlag = 0;
+    const passZeroAct = () => {
+      if (naname[i - 1] === 0) naname[i - 1] = -1;
+      if (naname[i + 1] === 0) naname[i + 1] = -1;
+      if (naname[i + 2] === 0) naname[i + 2] = -1;
+    };
+    for (i = 0; naname[i] !== 0; i++) {
+      if (naname[i] === -2 || naname[i] === -3) {
+        if (naname[i - 1] > 0) {
+          if (naname[i] === -2) {
+            if (naname[i + 1] === -3) {
+              naname[i - 1] -= 1; naname[i] = -51; nanameFlag = 1; passZeroAct();
+            } else if (naname[i + 1] === -2) {
+              naname[i - 1] -= 1; naname[i] = -52; naname[i + 1] = -1; nanameFlag = 1; passZeroAct();
+            }
+          } else if (naname[i] === -3) {
+            if (naname[i + 1] === -2) {
+              naname[i - 1] -= 1; naname[i] = -53; nanameFlag = 1; passZeroAct();
+            } else if (naname[i + 1] === -3) {
+              naname[i - 1] -= 1; naname[i] = -54; naname[i + 1] = -1; nanameFlag = 1; passZeroAct();
+            }
+          }
+        } else if (naname[i + 1] >= 0 && nanameFlag === 1) {
+          if (naname[i] === -3) { naname[i] = -63; naname[i + 1] -= 1; passZeroAct(); }
+          else if (naname[i] === -2) { naname[i] = -61; naname[i + 1] -= 1; passZeroAct(); }
+          nanameFlag = 0;
+        } else if (naname[i + 2] >= 0 && nanameFlag === 1) {
+          if (naname[i] === naname[i + 1]) {
+            if (naname[i] === -3) { naname[i] = -64; naname[i + 1] = -1; naname[i + 2] -= 1; passZeroAct(); }
+            else if (naname[i] === -2) { naname[i] = -62; naname[i + 1] = -1; naname[i + 2] -= 1; passZeroAct(); }
+            nanameFlag = 0;
+          } else {
+            if (naname[i] === -2 || naname[i] === -3) {
+              if (naname[i] === naname[i + 1]) {
+                if (naname[i] === -2) { naname[i] = -65; naname[i + 1] = -1; }
+                else { naname[i] = -66; naname[i + 1] = -1; }
+              } else {
+                naname[i] = -50;
+              }
+            }
+          }
+        } else if (nanameFlag === 1) {
+          if (naname[i] === -2 || naname[i] === -3) {
+            if (naname[i] === naname[i + 1]) {
+              if (naname[i] === -2) { naname[i] = -65; naname[i + 1] = -1; }
+              else { naname[i] = -66; naname[i + 1] = -1; }
+            } else {
+              naname[i] = -50;
+            }
+          }
+        }
+      }
+    }
+    for (i = 0; naname[i] !== 0; i++) {
+      if (naname[i] === -50) {
+        for (let j = 1; naname[i + j] === -50; j++) {
+          naname[i + j] = -1;
+          naname[i] -= 50;
+        }
+      }
+    }
+    return naname;
+  }
+
+  const cp = compress(shortPass);
+  const naname = compressNaname(cp);
+
+  return { nodeRow, nodeColumn, shortPass, cp, naname, cellPath, finalX, finalY, finalDir, popped };
+}
+
+/* ============================================================
+   2) 可視化
+   ============================================================ */
+const maze = makeMaze();
+let result = solveMaze(maze);
+
+const CELL = 34;
+const MARGIN = 34;
+const canvas = document.getElementById("mazeCanvas");
+const ctx = canvas.getContext("2d");
+const size = MARGIN * 2 + CELL * 16;
+canvas.width = size;
+canvas.height = size;
+
+function px(x) { return MARGIN + x * CELL; }
+function pyFromGridY(y) { return MARGIN + (16 - y) * CELL; } // flip so y increases upward
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function costColor(cost) {
+  if (cost >= DIJK_WALLCOST) return null;
+  const t = Math.max(0, Math.min(1, cost / 200));
+  // near goal = warm, far = cool
+  const hue = 210 - t * 210; // 210 (blue) -> 0 (red)
+  return `hsl(${hue}, 70%, 55%)`;
+}
+
+function drawMaze() {
+  const w = ctx;
+  w.clearRect(0, 0, canvas.width, canvas.height);
+  w.font = "9px monospace";
+
+  // cost heat cells (draw underneath as translucent fill per node "territory")
+  if (document.getElementById("costToggle").checked) {
+    for (let x = 0; x < 16; x++) {
+      for (let y = 0; y <= 16; y++) {
+        const node = result.nodeRow[x][y];
+        if (node.cost >= DIJK_WALLCOST) continue;
+        const c = costColor(node.cost);
+        w.fillStyle = c;
+        w.globalAlpha = 0.18;
+        w.fillRect(px(x), pyFromGridY(y) - 3, CELL, 6);
+        w.globalAlpha = 1;
+        w.fillStyle = cssVar("--text");
+        w.fillText(node.cost, px(x) + CELL / 2 - 8, pyFromGridY(y) + 3);
+      }
+    }
+    for (let x = 0; x <= 16; x++) {
+      for (let y = 0; y < 16; y++) {
+        const node = result.nodeColumn[x][y];
+        if (node.cost >= DIJK_WALLCOST) continue;
+        const c = costColor(node.cost);
+        w.fillStyle = c;
+        w.globalAlpha = 0.18;
+        w.fillRect(px(x) - 3, pyFromGridY(y + 1), 6, CELL);
+        w.globalAlpha = 1;
+        w.fillStyle = cssVar("--text");
+        w.fillText(node.cost, px(x) - 8, pyFromGridY(y + 0.5) + 3);
+      }
+    }
+  }
+
+  // grid dots
+  w.fillStyle = cssVar("--grid");
+  for (let x = 0; x <= 16; x++) {
+    for (let y = 0; y <= 16; y++) {
+      w.beginPath();
+      w.arc(px(x), pyFromGridY(y), 1.4, 0, Math.PI * 2);
+      w.fill();
+    }
+  }
+
+  // walls
+  w.strokeStyle = cssVar("--wall");
+  w.lineWidth = 3;
+  w.lineCap = "round";
+  for (let y = 0; y <= 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      if ((maze.Row[y] & (1 << x)) === (1 << x)) {
+        w.beginPath();
+        w.moveTo(px(x), pyFromGridY(y));
+        w.lineTo(px(x + 1), pyFromGridY(y));
+        w.stroke();
+      }
+    }
+  }
+  for (let x = 0; x <= 16; x++) {
+    for (let y = 0; y < 16; y++) {
+      if ((maze.Column[x] & (1 << y)) === (1 << y)) {
+        w.beginPath();
+        w.moveTo(px(x), pyFromGridY(y));
+        w.lineTo(px(x), pyFromGridY(y + 1));
+        w.stroke();
+      }
+    }
+  }
+
+  // hover preview for wall editing
+  if (hoverSeg && document.getElementById("editToggle").checked) {
+    w.strokeStyle = hoverSeg.boundary ? "rgba(220,38,38,0.65)" : cssVar("--accent");
+    w.lineWidth = 6;
+    w.lineCap = "round";
+    w.beginPath();
+    if (hoverSeg.type === "h") {
+      w.moveTo(px(hoverSeg.seg), pyFromGridY(hoverSeg.line));
+      w.lineTo(px(hoverSeg.seg + 1), pyFromGridY(hoverSeg.line));
+    } else {
+      w.moveTo(px(hoverSeg.line), pyFromGridY(hoverSeg.seg));
+      w.lineTo(px(hoverSeg.line), pyFromGridY(hoverSeg.seg + 1));
+    }
+    w.stroke();
+  }
+
+  // start / goal markers
+  w.fillStyle = cssVar("--start");
+  w.beginPath();
+  w.arc(px(0.5), pyFromGridY(0.5), 6, 0, Math.PI * 2);
+  w.fill();
+
+  w.fillStyle = cssVar("--goal");
+  w.fillRect(px(G_Gool_X) + 2, pyFromGridY(G_Gool_Y + 2) + 2, CELL * 2 - 4, CELL * 2 - 4);
+
+  // shortest path polyline
+  if (document.getElementById("pathToggle").checked) {
+    w.strokeStyle = cssVar("--path");
+    w.lineWidth = 3;
+    w.beginPath();
+    result.cellPath.forEach((step, idx) => {
+      const p = nodeScreenPos(step);
+      if (idx === 0) w.moveTo(p.x, p.y);
+      else w.lineTo(p.x, p.y);
+    });
+    w.stroke();
+  }
+
+  drawMice();
+}
+
+function nodeScreenPos(step) {
+  if (step.isRow) return { x: px(step.x + 0.5), y: pyFromGridY(step.y) };
+  return { x: px(step.x), y: pyFromGridY(step.y + 0.5) };
+}
+
+// Robot 1 (leader) walks the shared shortest path first; Robot 2 (follower)
+// walks the same path but is only allowed to advance as far as
+// (leaderIndex - gap), so it waits whenever it would get closer than the
+// configured minimum following distance. Once the leader parks at the goal
+// (a 2x2 box, wide enough for both robots) the gap constraint is lifted so
+// the follower can close the remaining distance freely.
+let leaderIndex = 0;
+let followerIndex = 0;
+let followerWaiting = false;
+let playing = false;
+let playTimer = null;
+
+function currentGap() {
+  return Number(document.getElementById("gap").value);
+}
+
+function maxAllowedFollowerIndex() {
+  const lastIdx = result.cellPath.length - 1;
+  if (leaderIndex >= lastIdx) return lastIdx;
+  return Math.max(0, leaderIndex - currentGap());
+}
+
+function advanceStep() {
+  const lastIdx = result.cellPath.length - 1;
+  if (leaderIndex < lastIdx) leaderIndex++;
+  const maxAllowed = maxAllowedFollowerIndex();
+  if (followerIndex < maxAllowed) {
+    followerIndex++;
+    followerWaiting = false;
+  } else {
+    followerWaiting = followerIndex < lastIdx;
+  }
+}
+
+function bothDone() {
+  const lastIdx = result.cellPath.length - 1;
+  return leaderIndex >= lastIdx && followerIndex >= lastIdx;
+}
+
+function drawOneMouse(step, colorVar) {
+  const p = nodeScreenPos(step);
+  ctx.fillStyle = cssVar(colorVar);
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = cssVar("--panel");
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawMice() {
+  const lastIdx = result.cellPath.length - 1;
+  drawOneMouse(result.cellPath[Math.min(leaderIndex, lastIdx)], "--mouse");
+  drawOneMouse(result.cellPath[Math.min(followerIndex, lastIdx)], "--mouse2");
+}
+
+function updateStats() {
+  document.getElementById("statPopped").textContent = result.popped;
+  document.getElementById("statStartCost").textContent = result.nodeRow[0][1].cost;
+  document.getElementById("statPathLen").textContent = result.cellPath.length;
+  document.getElementById("statFinalPos").textContent = `x=${result.finalX}, y=${result.finalY}`;
+  const dirNames = ["North(0)", "NE(1)", "East(2)", "SE(3)", "South(4)", "SW(5)", "West(6)", "NW(7)"];
+  document.getElementById("statFinalDir").textContent = dirNames[result.finalDir];
+  const lastIdx = result.cellPath.length - 1;
+  document.getElementById("statStep1").textContent = `${Math.min(leaderIndex, lastIdx)} / ${lastIdx}`;
+  document.getElementById("statStep2").textContent = `${Math.min(followerIndex, lastIdx)} / ${lastIdx}`;
+  document.getElementById("statStatus2").textContent = followerWaiting
+    ? "待機中（車間距離確保）"
+    : followerIndex >= lastIdx
+      ? "ゴール到達"
+      : "追従中";
+}
+
+function fillArrayTable() {
+  const tbody = document.querySelector("#arrTable tbody");
+  const rows = [];
+  let n = 0;
+  while (result.shortPass[n] !== 0 || result.cp[n] !== 0 || result.naname[n] !== 0) {
+    rows.push(`<tr><td>${n}</td><td>${result.shortPass[n]}</td><td>${result.cp[n]}</td><td>${result.naname[n]}</td></tr>`);
+    n++;
+    if (n > 254) break;
+  }
+  tbody.innerHTML = rows.join("");
+}
+
+function render() {
+  drawMaze();
+  updateStats();
+}
+
+/* ============================================================
+   3) 迷路編集（壁のクリックトグル、エクスポート／インポート）
+   ============================================================ */
+let hoverSeg = null;
+
+function screenToGrid(evt) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (evt.clientX - rect.left) * scaleX;
+  const my = (evt.clientY - rect.top) * scaleY;
+  return { gx: (mx - MARGIN) / CELL, gy: 16 - (my - MARGIN) / CELL };
+}
+
+// Finds the wall segment (horizontal or vertical) nearest a grid-space point,
+// requiring the click to land in the middle portion of a segment (not near a
+// corner) so that intersections don't ambiguously resolve to either axis.
+function findNearestWallSegment(gx, gy) {
+  const THRESH = 0.28;
+  const hLineY = Math.round(gy);
+  const hSegX = Math.floor(gx);
+  const hFrac = gx - hSegX;
+  const hDist = Math.abs(gy - hLineY);
+  const hOk = hLineY >= 0 && hLineY <= 16 && hSegX >= 0 && hSegX < 16 && hFrac > 0.12 && hFrac < 0.88 && hDist < THRESH;
+
+  const vLineX = Math.round(gx);
+  const vSegY = Math.floor(gy);
+  const vFrac = gy - vSegY;
+  const vDist = Math.abs(gx - vLineX);
+  const vOk = vLineX >= 0 && vLineX <= 16 && vSegY >= 0 && vSegY < 16 && vFrac > 0.12 && vFrac < 0.88 && vDist < THRESH;
+
+  let best = null;
+  if (hOk) best = { type: "h", line: hLineY, seg: hSegX, dist: hDist };
+  if (vOk && (!best || vDist < best.dist)) best = { type: "v", line: vLineX, seg: vSegY, dist: vDist };
+  if (!best) return null;
+  best.boundary = best.line === 0 || best.line === 16;
+  return best;
+}
+
+function toggleWallSegment(seg) {
+  if (!seg || seg.boundary) return false;
+  if (seg.type === "h") maze.Row[seg.line] ^= (1 << seg.seg);
+  else maze.Column[seg.line] ^= (1 << seg.seg);
+  return true;
+}
+
+function recompute() {
+  leaderIndex = 0;
+  followerIndex = 0;
+  followerWaiting = false;
+  stopPlaying();
+  try {
+    result = solveMaze(maze);
+    document.getElementById("errorBanner").style.display = "none";
+  } catch (e) {
+    document.getElementById("errorBanner").style.display = "block";
+  }
+  fillArrayTable();
+  updateExportCode();
+  render();
+}
+
+function toBin16(n) {
+  return (n & 0xffff).toString(2).padStart(16, "0");
+}
+
+function updateExportCode() {
+  const lines = [];
+  for (let i = 0; i < 17; i++) lines.push(`G_Maze_Row[${i}] = 0b${toBin16(maze.Row[i])};`);
+  for (let i = 0; i < 17; i++) lines.push(`G_Maze_Column[${i}] = 0b${toBin16(maze.Column[i])};`);
+  document.getElementById("exportCode").textContent = lines.join("\n");
+}
+
+function applyImport() {
+  const text = document.getElementById("importText").value;
+  const rowMatches = [...text.matchAll(/G_Maze_Row\[(\d+)\]\s*=\s*([^;]+);/g)];
+  const colMatches = [...text.matchAll(/G_Maze_Column\[(\d+)\]\s*=\s*([^;]+);/g)];
+  if (rowMatches.length !== 17 || colMatches.length !== 17) {
+    alert("G_Maze_Row[0..16] と G_Maze_Column[0..16] が 17 個ずつ見つかりませんでした。Maze_setting() の中身をそのまま貼り付けてください。");
+    return;
+  }
+  const newRow = new Array(17).fill(NaN);
+  const newCol = new Array(17).fill(NaN);
+  for (const m of rowMatches) newRow[Number(m[1])] = Number(m[2].trim());
+  for (const m of colMatches) newCol[Number(m[1])] = Number(m[2].trim());
+  if (newRow.some(Number.isNaN) || newCol.some(Number.isNaN)) {
+    alert("数値として解釈できない値がありました。0b/0x/10進数のいずれかの形式で指定してください。");
+    return;
+  }
+  maze.Row = newRow;
+  maze.Column = newCol;
+  recompute();
+}
+
+canvas.addEventListener("click", (evt) => {
+  if (!document.getElementById("editToggle").checked) return;
+  const { gx, gy } = screenToGrid(evt);
+  const seg = findNearestWallSegment(gx, gy);
+  if (!seg || seg.boundary) return;
+  toggleWallSegment(seg);
+  recompute();
+});
+
+canvas.addEventListener("mousemove", (evt) => {
+  if (!document.getElementById("editToggle").checked) {
+    if (hoverSeg) { hoverSeg = null; render(); }
+    return;
+  }
+  const { gx, gy } = screenToGrid(evt);
+  hoverSeg = findNearestWallSegment(gx, gy);
+  render();
+});
+
+canvas.addEventListener("mouseleave", () => {
+  if (hoverSeg) { hoverSeg = null; render(); }
+});
+
+document.getElementById("editToggle").addEventListener("change", (evt) => {
+  canvas.style.cursor = evt.target.checked ? "crosshair" : "default";
+  hoverSeg = null;
+  render();
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  maze.Row = new Array(17).fill(0);
+  maze.Column = new Array(17).fill(0);
+  maze.Row[0] = 0xffff; maze.Row[16] = 0xffff;
+  maze.Column[0] = 0xffff; maze.Column[16] = 0xffff;
+  recompute();
+});
+
+document.getElementById("defaultBtn").addEventListener("click", () => {
+  const def = makeMaze();
+  maze.Row = def.Row;
+  maze.Column = def.Column;
+  recompute();
+});
+
+// Rotating/flipping the maze about its own center leaves the fixed 2x2 goal
+// box (7,7)-(9,9) unchanged (it's already centered), so only the start
+// corner's alignment with node_Row[0][1] needs the user's attention — these
+// are how a maze detected from a photo taken at an arbitrary orientation
+// gets lined up with the algorithm's fixed start position.
+function rotate90(m) {
+  const newRow = new Array(17).fill(0);
+  const newColumn = new Array(17).fill(0);
+  for (let y = 0; y <= 16; y++) for (let x = 0; x < 16; x++) if ((m.Row[y] >> x) & 1) newColumn[y] |= 1 << (15 - x);
+  for (let x = 0; x <= 16; x++) for (let y = 0; y < 16; y++) if ((m.Column[x] >> y) & 1) newRow[16 - x] |= 1 << y;
+  return { Row: newRow, Column: newColumn };
+}
+function flipHorizontal(m) {
+  const newRow = new Array(17).fill(0);
+  const newColumn = new Array(17).fill(0);
+  for (let y = 0; y <= 16; y++) for (let x = 0; x < 16; x++) if ((m.Row[y] >> x) & 1) newRow[y] |= 1 << (15 - x);
+  for (let x = 0; x <= 16; x++) newColumn[16 - x] = m.Column[x];
+  return { Row: newRow, Column: newColumn };
+}
+function flipVertical(m) {
+  const newRow = new Array(17).fill(0);
+  const newColumn = new Array(17).fill(0);
+  for (let y = 0; y <= 16; y++) newRow[16 - y] = m.Row[y];
+  for (let x = 0; x <= 16; x++) for (let y = 0; y < 16; y++) if ((m.Column[x] >> y) & 1) newColumn[x] |= 1 << (15 - y);
+  return { Row: newRow, Column: newColumn };
+}
+
+document.getElementById("rotateBtn").addEventListener("click", () => {
+  const r = rotate90(maze);
+  maze.Row = r.Row; maze.Column = r.Column;
+  recompute();
+});
+document.getElementById("flipHBtn").addEventListener("click", () => {
+  const r = flipHorizontal(maze);
+  maze.Row = r.Row; maze.Column = r.Column;
+  recompute();
+});
+document.getElementById("flipVBtn").addEventListener("click", () => {
+  const r = flipVertical(maze);
+  maze.Row = r.Row; maze.Column = r.Column;
+  recompute();
+});
+
+document.getElementById("importApplyBtn").addEventListener("click", applyImport);
+
+/* ============================================================
+   4) 写真からの壁検出（透視変換キャリブレーション + 明るさ判定）
+   ============================================================ */
+function solveLinear8x8(A, b) {
+  const n = A.length;
+  const M = A.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+    [M[col], M[piv]] = [M[piv], M[col]];
+    const pv = M[col][col];
+    if (Math.abs(pv) < 1e-12) continue;
+    for (let c = col; c <= n; c++) M[col][c] /= pv;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const factor = M[r][col];
+      if (factor === 0) continue;
+      for (let c = col; c <= n; c++) M[r][c] -= factor * M[col][c];
+    }
+  }
+  return M.map((row) => row[n]);
+}
+// 4-point planar homography (DLT), grid-space (x,y) -> photo-pixel-space (X,Y).
+function computeHomography(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [X, Y] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -x * X, -y * X]); b.push(X);
+    A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y]); b.push(Y);
+  }
+  const h = solveLinear8x8(A, b);
+  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+}
+function applyHomography(h, x, y) {
+  const denom = h[6] * x + h[7] * y + h[8];
+  return [(h[0] * x + h[1] * y + h[2]) / denom, (h[3] * x + h[4] * y + h[5]) / denom];
+}
+
+// Many maze diagrams draw a line at EVERY grid segment: a solid line where a
+// wall actually stands, and a dotted/dashed "grid guide" line where it's
+// open. A single darkness threshold can't tell those apart (both are dark
+// ink) — what distinguishes them is how much of the segment's length is
+// actually covered. So this measures a coverage ratio (fraction of
+// along-segment sample points that hit a dark pixel, searching a small
+// perpendicular band at each to tolerate calibration slop) rather than just
+// "is there a dark pixel here at all".
+function wallCoverageRatio(H, imageData, type, line, seg, darkThreshold) {
+  const alongSteps = 15;
+  const perpOffsets = [-0.07, -0.035, 0, 0.035, 0.07];
+  let darkAlongCount = 0;
+  for (let t = 0; t < alongSteps; t++) {
+    const alongFrac = 0.08 + (t / (alongSteps - 1)) * 0.84;
+    let hitDark = false;
+    for (const perp of perpOffsets) {
+      let gx, gy;
+      if (type === "h") { gx = seg + alongFrac; gy = line + perp; }
+      else { gx = line + perp; gy = seg + alongFrac; }
+      const [px, py] = applyHomography(H, gx, gy);
+      const ix = Math.round(px), iy = Math.round(py);
+      if (ix < 0 || iy < 0 || ix >= imageData.width || iy >= imageData.height) continue;
+      const idx = (iy * imageData.width + ix) * 4;
+      const lum = 0.299 * imageData.data[idx] + 0.587 * imageData.data[idx + 1] + 0.114 * imageData.data[idx + 2];
+      if (lum < darkThreshold) { hitDark = true; break; }
+    }
+    if (hitDark) darkAlongCount++;
+  }
+  return darkAlongCount / alongSteps;
+}
+
+function isWallDetected(H, imageData, type, line, seg, darkThreshold, coverageThreshold) {
+  return wallCoverageRatio(H, imageData, type, line, seg, darkThreshold) >= coverageThreshold;
+}
+
+const GRID_CORNERS = [[0, 16], [16, 16], [16, 0], [0, 0]]; // TL, TR, BR, BL as clicked, in grid space
+const CORNER_LABELS = ["左上", "右上", "右下", "左下"];
+
+const photoCanvas = document.getElementById("photoCanvas");
+const photoCtx = photoCanvas.getContext("2d");
+let photoImg = null;
+let photoCorners = []; // {x,y} in photoCanvas pixel space, up to 4, in TL/TR/BR/BL order
+let draggingCornerIndex = -1;
+let lastDetection = null; // { maze, H, imageData }
+
+function cornerStatusEl() { return document.getElementById("cornerStatus"); }
+
+function updateCornerStatus() {
+  const el = cornerStatusEl();
+  if (!photoImg) { el.textContent = "画像を選択してください。"; return; }
+  if (photoCorners.length < 4) {
+    el.textContent = `外周の「${CORNER_LABELS[photoCorners.length]}」の角をクリック（${photoCorners.length}/4）`;
+  } else {
+    el.textContent = "4隅を指定しました。マーカーはドラッグで微調整できます。しきい値を見ながら「検出結果を迷路に適用」を押してください。";
+  }
+}
+
+function photoToGrid(evt) {
+  const rect = photoCanvas.getBoundingClientRect();
+  const scaleX = photoCanvas.width / rect.width;
+  const scaleY = photoCanvas.height / rect.height;
+  return { x: (evt.clientX - rect.left) * scaleX, y: (evt.clientY - rect.top) * scaleY };
+}
+
+function runDetectionIfReady() {
+  if (photoCorners.length !== 4) { lastDetection = null; return; }
+  const dst = photoCorners.map((p) => [p.x, p.y]);
+  const H = computeHomography(GRID_CORNERS, dst);
+  const imageData = photoCtx.getImageData(0, 0, photoCanvas.width, photoCanvas.height);
+  const darkThreshold = Number(document.getElementById("photoThreshold").value);
+  const coverageThreshold = Number(document.getElementById("coverageThreshold").value);
+
+  const newRow = new Array(17).fill(0);
+  const newColumn = new Array(17).fill(0);
+  newRow[0] = 0xffff; newRow[16] = 0xffff;
+  newColumn[0] = 0xffff; newColumn[16] = 0xffff;
+  for (let y = 1; y < 16; y++) for (let x = 0; x < 16; x++) if (isWallDetected(H, imageData, "h", y, x, darkThreshold, coverageThreshold)) newRow[y] |= 1 << x;
+  for (let x = 1; x < 16; x++) for (let y = 0; y < 16; y++) if (isWallDetected(H, imageData, "v", x, y, darkThreshold, coverageThreshold)) newColumn[x] |= 1 << y;
+
+  lastDetection = { maze: { Row: newRow, Column: newColumn }, H, imageData };
+}
+
+function renderPhotoPreview() {
+  if (!photoImg) return;
+  photoCtx.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
+  photoCtx.drawImage(photoImg, 0, 0, photoCanvas.width, photoCanvas.height);
+
+  if (photoCorners.length === 4) {
+    runDetectionIfReady();
+    photoCtx.strokeStyle = "rgba(220,38,38,0.9)";
+    photoCtx.lineWidth = 2;
+    const { H } = lastDetection;
+    const darkThreshold = Number(document.getElementById("photoThreshold").value);
+    const coverageThreshold = Number(document.getElementById("coverageThreshold").value);
+    for (let y = 1; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        if (!isWallDetected(H, lastDetection.imageData, "h", y, x, darkThreshold, coverageThreshold)) continue;
+        const [x1, y1] = applyHomography(H, x + 0.15, y);
+        const [x2, y2] = applyHomography(H, x + 0.85, y);
+        photoCtx.beginPath(); photoCtx.moveTo(x1, y1); photoCtx.lineTo(x2, y2); photoCtx.stroke();
+      }
+    }
+    for (let x = 1; x < 16; x++) {
+      for (let y = 0; y < 16; y++) {
+        if (!isWallDetected(H, lastDetection.imageData, "v", x, y, darkThreshold, coverageThreshold)) continue;
+        const [x1, y1] = applyHomography(H, x, y + 0.15);
+        const [x2, y2] = applyHomography(H, x, y + 0.85);
+        photoCtx.beginPath(); photoCtx.moveTo(x1, y1); photoCtx.lineTo(x2, y2); photoCtx.stroke();
+      }
+    }
+    // outer boundary, for visual reference only
+    photoCtx.strokeStyle = "rgba(37,99,235,0.8)";
+    photoCtx.beginPath();
+    GRID_CORNERS.forEach(([gx, gy], idx) => {
+      const [px, py] = applyHomography(H, gx, gy);
+      if (idx === 0) photoCtx.moveTo(px, py); else photoCtx.lineTo(px, py);
+    });
+    photoCtx.closePath();
+    photoCtx.stroke();
+  }
+
+  photoCorners.forEach((p, idx) => {
+    photoCtx.fillStyle = "#f59e0b";
+    photoCtx.beginPath();
+    photoCtx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+    photoCtx.fill();
+    photoCtx.strokeStyle = "#111";
+    photoCtx.lineWidth = 1.5;
+    photoCtx.stroke();
+    photoCtx.fillStyle = "#111";
+    photoCtx.font = "bold 11px sans-serif";
+    photoCtx.fillText(String(idx + 1), p.x - 3, p.y - 10);
+  });
+
+  document.getElementById("applyPhotoBtn").disabled = photoCorners.length !== 4;
+}
+
+// Uses a data: URI (via FileReader) rather than URL.createObjectURL, since
+// the Artifact sandbox's CSP is not guaranteed to allow blob: resource
+// loads — a blocked blob: load fails silently (no onload, no onerror),
+// which looks like the page is stuck forever with no error message.
+function loadPhotoFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    cornerStatusEl().textContent = "画像ファイルを選択してください。";
+    return;
+  }
+  cornerStatusEl().textContent = "画像を読み込んでいます…";
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      photoImg = img;
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      photoCanvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      photoCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      photoCanvas.style.display = "block";
+      photoCorners = [];
+      lastDetection = null;
+      updateCornerStatus();
+      renderPhotoPreview();
+    };
+    img.onerror = () => { cornerStatusEl().textContent = "画像を読み込めませんでした（対応していない形式の可能性があります。HEIC等はJPEG/PNGに変換してください）。"; };
+    img.src = reader.result;
+  };
+  reader.onerror = () => { cornerStatusEl().textContent = "ファイルの読み込みに失敗しました。別のファイルをお試しください。"; };
+  reader.readAsDataURL(file);
+}
+
+document.getElementById("photoInput").addEventListener("change", (evt) => {
+  loadPhotoFile(evt.target.files[0]);
+});
+
+// Dragging a file onto the page without a drop handler makes the browser
+// navigate the whole page to that local file instead — which hangs
+// indefinitely inside the Artifact's sandboxed iframe. Prevent that
+// everywhere, and treat a drop on the photo panel as a file pick.
+["dragover", "drop"].forEach((evtName) => {
+  window.addEventListener(evtName, (evt) => evt.preventDefault());
+});
+document.getElementById("photoPanel").addEventListener("dragover", (evt) => evt.preventDefault());
+document.getElementById("photoPanel").addEventListener("drop", (evt) => {
+  evt.preventDefault();
+  const file = evt.dataTransfer.files && evt.dataTransfer.files[0];
+  loadPhotoFile(file);
+});
+
+photoCanvas.addEventListener("mousedown", (evt) => {
+  if (!photoImg) return;
+  const p = photoToGrid(evt);
+  if (photoCorners.length === 4) {
+    const hitIdx = photoCorners.findIndex((c) => Math.hypot(c.x - p.x, c.y - p.y) < 12);
+    if (hitIdx !== -1) { draggingCornerIndex = hitIdx; return; }
+  }
+  if (photoCorners.length < 4) {
+    photoCorners.push(p);
+    updateCornerStatus();
+    renderPhotoPreview();
+  }
+});
+photoCanvas.addEventListener("mousemove", (evt) => {
+  if (draggingCornerIndex === -1) return;
+  photoCorners[draggingCornerIndex] = photoToGrid(evt);
+  renderPhotoPreview();
+});
+window.addEventListener("mouseup", () => { draggingCornerIndex = -1; });
+
+document.getElementById("photoThreshold").addEventListener("input", () => {
+  if (photoCorners.length === 4) renderPhotoPreview();
+});
+document.getElementById("coverageThreshold").addEventListener("input", () => {
+  if (photoCorners.length === 4) renderPhotoPreview();
+});
+
+document.getElementById("resetCornersBtn").addEventListener("click", () => {
+  photoCorners = [];
+  lastDetection = null;
+  updateCornerStatus();
+  if (photoImg) renderPhotoPreview();
+});
+
+document.getElementById("applyPhotoBtn").addEventListener("click", () => {
+  if (!lastDetection) return;
+  maze.Row = lastDetection.maze.Row;
+  maze.Column = lastDetection.maze.Column;
+  recompute();
+});
+
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  const text = document.getElementById("exportCode").textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    const btn = document.getElementById("copyBtn");
+    const prev = btn.textContent;
+    btn.textContent = "コピーしました";
+    setTimeout(() => { btn.textContent = prev; }, 1200);
+  } catch (e) {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("exportCode"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+});
+
+document.getElementById("costToggle").addEventListener("change", render);
+document.getElementById("pathToggle").addEventListener("change", render);
+
+document.getElementById("stepBtn").addEventListener("click", () => {
+  advanceStep();
+  render();
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  stopPlaying();
+  leaderIndex = 0;
+  followerIndex = 0;
+  followerWaiting = false;
+  render();
+});
+
+function stopPlaying() {
+  playing = false;
+  document.getElementById("playBtn").textContent = "再生";
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+}
+
+document.getElementById("playBtn").addEventListener("click", () => {
+  if (playing) { stopPlaying(); return; }
+  playing = true;
+  document.getElementById("playBtn").textContent = "一時停止";
+  const speedEl = document.getElementById("speed");
+  const tick = () => {
+    if (bothDone()) { stopPlaying(); return; }
+    advanceStep();
+    render();
+  };
+  const interval = 260 - Number(speedEl.value) * 22;
+  playTimer = setInterval(tick, Math.max(30, interval));
+});
+
+document.getElementById("gap").addEventListener("input", (evt) => {
+  document.getElementById("gapValue").textContent = evt.target.value;
+  render();
+});
+
+document.getElementById("speed").addEventListener("change", () => {
+  if (playing) { stopPlaying(); document.getElementById("playBtn").click(); }
+});
+
+fillArrayTable();
+updateExportCode();
+render();
+</script>
